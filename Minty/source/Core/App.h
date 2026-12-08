@@ -1,0 +1,50 @@
+#pragma once
+#include "Core/Types.h"
+#include "Core/String.h"
+#include "Graphics/Window.h"
+#include "Graphics/Renderer.h"
+
+typedef void (*app_callback_t)(void);
+constexpr int k_AppCallbackCount = 5;
+
+typedef enum : u8
+{
+    AppType_2D = 0,
+    AppType_3D
+} app_type_t;
+
+typedef enum : u8
+{
+    AppCallback_OnCreate = 0,
+    AppCallback_OnShutdown,
+    AppCallback_OnUpdate,
+    AppCallback_OnRender,
+    AppCallback_OnRenderUI,
+} app_callback_type_t;
+
+typedef struct
+{
+    app_callback_t callbacks[k_AppCallbackCount];
+    string_t name;
+    string_t author;
+    s32 startup_window_width;
+    s32 startup_window_height;
+    app_type_t type;
+} app_desc_t;
+
+typedef struct
+{
+    app_desc_t desc;
+    arena_t* arena;
+    window_t* window;
+    renderer_t* renderer;
+    bool is_running;
+} app_t;
+
+[[nodiscard]] app_t* app_make(arena_t* arena, const app_desc_t* desc);
+void app_free(app_t* app);
+void app_run(app_t* app);
+
+[[nodiscard]] bool app_is_running(const app_t* app);
+[[nodiscard]] app_type_t app_get_type(const app_t* app);
+[[nodiscard]] arena_t* app_get_arena(const app_t* app);
