@@ -17,8 +17,13 @@ export-compile-commands() {
 
 run-sandbox() {
     local path="bin/Release/Sandbox"
+    local app_name="Sandbox"
     echo "Running ${path}..."
-    ./"${path}"
+    ./"${path}/${app_name}"
+}
+
+compile-shaders() {
+    premake5 compile-shaders
 }
 
 clean() {
@@ -38,8 +43,13 @@ case "$1" in
     export-compile-commands
     exit
     ;;
+"compile-shaders")
+    compile-shaders
+    exit
+    ;;
 *)
     build-projects
+    export-compile-commands
     exit
     ;;
 esac

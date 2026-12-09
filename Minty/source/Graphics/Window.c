@@ -6,6 +6,12 @@
 
 window_t* window_make(arena_t* arena, const window_desc_t* desc)
 {
+    if (arena == nullptr || desc == nullptr || desc->width <= 0 || desc->height <= 0)
+    {
+        log_error("'window_make' needs an arena, a description, and a positive width and height");
+        return nullptr;
+    }
+
     scratch_t checkpoint = scratch_begin(arena);
 
     window_t* window = array_push(arena, window_t, 1);

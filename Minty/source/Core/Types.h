@@ -12,6 +12,9 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 
+#define __internal__ static
+#define __persist__ static
+
 #define KB(x) ((size_t)(x) << 10)
 #define MB(x) ((size_t)(x) << 20)
 #define GB(x) ((size_t)(x) << 30)

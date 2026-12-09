@@ -1,5 +1,6 @@
 ---@diagnostic disable: undefined-global
 include("Dependencies.lua")
+include("Shaders.lua")
 
 workspace("Minty")
 configurations({ "Debug", "Release" })
@@ -19,18 +20,23 @@ kind("StaticLib")
 language("C")
 cdialect("C23")
 warnings("Extra")
-targetdir("bin/%{cfg.buildcfg}")
+targetdir("bin/%{cfg.buildcfg}/Minty")
 files({ "Minty/source/**.h", "Minty/source/**.c" })
 includedirs({ "Minty/source" })
 Dependencies.use("SDL3")
+Shaders.add_build_rules()
 
 project("Sandbox")
 kind("ConsoleApp")
 language("C")
 cdialect("C23")
 warnings("Extra")
-targetdir("bin/%{cfg.buildcfg}")
+targetdir("bin/%{cfg.buildcfg}/Sandbox")
 files({ "Sandbox/source/**.h", "Sandbox/source/**.c" })
 includedirs({ "Minty/source" })
 links({ "minty" })
+
+postbuildmessage("Minty and Sandbox build complete, copying shaders and assets...")
+postbuildcommands(Shaders.copy_commands("%{cfg.targetdir}/Shaders"))
+
 Dependencies.use("SDL3")

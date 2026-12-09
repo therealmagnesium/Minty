@@ -1,21 +1,18 @@
 #include "Core/App.h"
 #include "Core/Log.h"
+#include "Core/Types.h"
 #include "Graphics/Window.h"
 
 #include <SDL3/SDL.h>
+
+__internal__ void app_call(app_t* app, app_callback_type_t type);
+__internal__ void app_quit(app_t* app);
+__internal__ bool app_own_string(arena_t* arena, string_t source, string_t* destination);
 
 app_t* app_make(arena_t* arena, const app_desc_t* desc)
 {
     if (arena == nullptr || desc == nullptr)
         return nullptr;
-
-    if (desc->callbacks[AppCallback_OnCreate] == nullptr ||
-        desc->callbacks[AppCallback_OnShutdown] == nullptr ||
-        desc->callbacks[AppCallback_OnUpdate] == nullptr)
-    {
-        log_error("Not all necessary app callbacks have been assigned to user-defined functions!");
-        return nullptr;
-    }
 
     scratch_t checkpoint = scratch_begin(arena);
 
@@ -23,6 +20,15 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
     if (app == nullptr)
     {
         log_error("Failed to allocate memory for 'app_t' from the app's arena!");
+        return nullptr;
+    }
+
+    app->desc = *desc;
+    if (!app_own_string(arena, desc->name, &app->desc.name) ||
+        !app_own_string(arena, desc->author, &app->desc.author))
+    {
+        log_error("Failed to copy the app's name and author into the app's arena!");
+        scratch_end(checkpoint);
         return nullptr;
     }
 
@@ -43,7 +49,7 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
     if (app->window == nullptr)
     {
         log_error("Failed to initialize the window!");
-        app_free(app);
+        app_quit(app);
         scratch_end(checkpoint);
         return nullptr;
     }
@@ -52,7 +58,7 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
     if (app->renderer == nullptr)
     {
         log_error("Failed to initialize the renderer!");
-        app_free(app);
+        app_quit(app);
         scratch_end(checkpoint);
         return nullptr;
     }
@@ -60,30 +66,18 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
     log_info("Application '%.*s' was created successfully", string_arg(desc->name));
     app->is_running = true;
     app->arena = arena;
-    app->desc = *desc;
     return app;
 }
 
 void app_free(app_t* app)
 {
-    if (app == nullptr)
+    if (app == nullptr || app->arena == nullptr)
         return;
 
-    renderer_free(app->renderer);
-    window_free(app->window);
-    SDL_Quit();
-
     log_info("Shutting down the application '%.*s'...", string_arg(app->desc.name));
-    app->is_running = false;
-    app->window = nullptr;
-    app->renderer = nullptr;
-    app->desc = (app_desc_t){
-        .name = (string_t){},
-        .author = (string_t){},
-        .startup_window_width = 0,
-        .startup_window_height = 0,
-        .type = AppType_2D
-    };
+    app_quit(app);
+    app->desc = (app_desc_t){};
+    app->arena = nullptr;
 }
 
 void app_run(app_t* app)
@@ -94,13 +88,7 @@ void app_run(app_t* app)
         return;
     }
 
-    const app_callback_t callback_on_create = app->desc.callbacks[AppCallback_OnCreate];
-    const app_callback_t callback_on_shutdown = app->desc.callbacks[AppCallback_OnShutdown];
-    const app_callback_t callback_on_update = app->desc.callbacks[AppCallback_OnUpdate];
-    const app_callback_t callback_on_render = app->desc.callbacks[AppCallback_OnRender];
-    const app_callback_t callback_on_render_ui = app->desc.callbacks[AppCallback_OnRenderUI];
-
-    callback_on_create();
+    app_call(app, AppCallback_OnCreate);
     while (app->is_running)
     {
         window_poll_events(app->window);
@@ -109,19 +97,49 @@ void app_run(app_t* app)
         if (!app->is_running)
             break;
 
-        callback_on_update();
+        app_call(app, AppCallback_OnUpdate);
 
-        void* render_pass = renderer_frame_begin(app->renderer);
-        if (callback_on_render != NULL)
-            callback_on_render();
+        if (renderer_frame_begin(app->renderer))
+        {
+            app_call(app, AppCallback_OnRender);
+            app_call(app, AppCallback_OnRenderUI);
 
-        if (callback_on_render_ui != NULL)
-            callback_on_render_ui();
-        renderer_frame_end(app->renderer, render_pass);
+            renderer_frame_end(app->renderer);
+        }
     }
-    callback_on_shutdown();
+    app_call(app, AppCallback_OnShutdown);
 }
 
 bool app_is_running(const app_t* app) { return app->is_running; }
 app_type_t app_get_type(const app_t* app) { return app->desc.type; }
 arena_t* app_get_arena(const app_t* app) { return app->arena; }
+renderer_t* app_get_renderer(const app_t* app) { return app->renderer; }
+window_t* app_get_window(const app_t* app) { return app->window; }
+
+__internal__ void
+app_call(app_t* app, app_callback_type_t type)
+{
+    const app_callback_t callback = app->desc.callbacks[type];
+    if (callback != nullptr)
+        callback(app);
+}
+
+__internal__ void
+app_quit(app_t* app)
+{
+    renderer_free(app->renderer);
+    window_free(app->window);
+
+    SDL_Quit();
+
+    app->renderer = nullptr;
+    app->window = nullptr;
+    app->is_running = false;
+}
+
+__internal__ bool
+app_own_string(arena_t* arena, string_t source, string_t* destination)
+{
+    *destination = string_copy(arena, source);
+    return source.size == 0 || destination->data != nullptr;
+}

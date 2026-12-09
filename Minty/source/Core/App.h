@@ -4,8 +4,10 @@
 #include "Graphics/Window.h"
 #include "Graphics/Renderer.h"
 
-typedef void (*app_callback_t)(void);
-constexpr int k_AppCallbackCount = 5;
+typedef struct app_i app_t;
+
+typedef void (*app_callback_t)(app_t* app);
+constexpr u8 k_AppCallbackCount = 5;
 
 typedef enum : u8
 {
@@ -32,14 +34,14 @@ typedef struct
     app_type_t type;
 } app_desc_t;
 
-typedef struct
+struct app_i
 {
     app_desc_t desc;
     arena_t* arena;
     window_t* window;
     renderer_t* renderer;
     bool is_running;
-} app_t;
+};
 
 [[nodiscard]] app_t* app_make(arena_t* arena, const app_desc_t* desc);
 void app_free(app_t* app);
@@ -48,3 +50,5 @@ void app_run(app_t* app);
 [[nodiscard]] bool app_is_running(const app_t* app);
 [[nodiscard]] app_type_t app_get_type(const app_t* app);
 [[nodiscard]] arena_t* app_get_arena(const app_t* app);
+[[nodiscard]] renderer_t* app_get_renderer(const app_t* app);
+[[nodiscard]] window_t* app_get_window(const app_t* app);

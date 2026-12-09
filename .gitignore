@@ -1,5 +1,6 @@
 build/
 bin/
+Minty/source/Shaders/Compiled/
 
 gemini.sh
 codebase.txt
