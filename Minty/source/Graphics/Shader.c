@@ -79,6 +79,14 @@ shader_t shader_load(renderer_t* renderer, string_t path, const shader_desc_t* d
     return shader;
 }
 
+shader_program_t shader_load_program(renderer_t* renderer, string_t path_vertex, string_t path_fragment, const shader_desc_t* desc_vertex, const shader_desc_t* desc_fragment)
+{
+    return (shader_program_t){
+        .vertex = shader_load(renderer, path_vertex, desc_vertex),
+        .fragment = shader_load(renderer, path_fragment, desc_fragment),
+    };
+}
+
 void shader_free(renderer_t* renderer, shader_t shader)
 {
     if (renderer == nullptr)
@@ -93,6 +101,12 @@ void shader_free(renderer_t* renderer, shader_t shader)
 
     SDL_ReleaseGPUShader(renderer->handle_device, item->handle);
     (void)pool_release(&renderer->shaders, shader.id);
+}
+
+void shader_free_program(renderer_t* renderer, shader_program_t shader_program)
+{
+    shader_free(renderer, shader_program.vertex);
+    shader_free(renderer, shader_program.fragment);
 }
 
 bool shader_is_valid(const renderer_t* renderer, shader_t shader)

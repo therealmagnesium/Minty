@@ -132,6 +132,28 @@ constexpr mat4 k_Mat4Identity = {
     return v < min_val ? min_val : (v > max_val ? max_val : v);
 }
 
+//-----Comparison helpers--------------------------------------------------------------------------------------------------------------
+[[nodiscard]] static inline bool vec2_is_equal(vec2 a, vec2 b)
+{
+    return a.x == b.x &&
+           a.y == b.y;
+}
+
+[[nodiscard]] static inline bool vec3_is_equal(vec3 a, vec3 b)
+{
+    return a.x == b.x &&
+           a.y == b.y &&
+           a.z == b.z;
+}
+
+[[nodiscard]] static inline bool vec4_is_equal(vec4 a, vec4 b)
+{
+    return a.x == b.x &&
+           a.y == b.y &&
+           a.z == b.z &&
+           a.w == b.w;
+}
+
 //-----Constructor functions--------------------------------------------------------------------------------------------------------------
 [[nodiscard]] static inline vec2 vec2_make(float x, float y)
 {

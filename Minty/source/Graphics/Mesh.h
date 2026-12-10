@@ -52,6 +52,7 @@ constexpr mesh_t Stub_Mesh = {};
 void mesh_free(renderer_t* renderer, mesh_t* mesh);
 
 [[nodiscard]] bool mesh_is_valid(const renderer_t* renderer, const mesh_t* mesh);
+[[nodiscard]] mat4 mesh_transform(vec3 position, vec3 rotation, vec3 scale);
 
 [[nodiscard]] mesh_t mesh_generate_quad(renderer_t* renderer);
 [[nodiscard]] mesh_t mesh_generate_cube(renderer_t* renderer);

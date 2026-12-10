@@ -72,6 +72,26 @@ bool mesh_is_valid(const renderer_t* renderer, const mesh_t* mesh)
            buffer_is_valid(renderer, mesh->buffer_index);
 }
 
+mat4 mesh_transform(vec3 position, vec3 rotation, vec3 scale)
+{
+    mat4 transform = k_Mat4Identity;
+
+    if (!vec3_is_equal(position, k_Vec3Zero))
+        transform = mat4_translate(transform, position);
+
+    if (!vec3_is_equal(rotation, k_Vec3Zero))
+    {
+        transform = mat4_rotate(transform, radians(rotation.z), k_Vec3Forward);
+        transform = mat4_rotate(transform, radians(rotation.y), k_Vec3Up);
+        transform = mat4_rotate(transform, radians(rotation.x), k_Vec3Right);
+    }
+
+    if (!vec3_is_equal(scale, k_Vec3One))
+        transform = mat4_scale(transform, scale);
+
+    return transform;
+}
+
 //-----Flat primitives---------------------------------------------------------------------------------------------------
 mesh_t mesh_generate_quad(renderer_t* renderer)
 {

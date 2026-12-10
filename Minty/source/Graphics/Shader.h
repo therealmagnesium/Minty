@@ -24,6 +24,12 @@ typedef struct
     u32 uniform_buffer_count;
 } shader_desc_t;
 
+typedef struct
+{
+    shader_t vertex;
+    shader_t fragment;
+} shader_program_t;
+
 constexpr shader_t Stub_Shader = {};
 
 /* code/code_size: compiled bytecode in the format the renderer's device was created with (SPIR-V).
@@ -32,9 +38,11 @@ constexpr shader_t Stub_Shader = {};
 
 /* Same, reading the compiled bytecode from a file. */
 [[nodiscard]] shader_t shader_load(renderer_t* renderer, string_t path, const shader_desc_t* desc);
+[[nodiscard]] shader_program_t shader_load_program(renderer_t* renderer, string_t path_vertex, string_t path_fragment, const shader_desc_t* desc_vertex, const shader_desc_t* desc_fragment);
 
 /* Optional: every shader still alive is released by renderer_free. A shader can be freed as soon as
  * the pipelines that use it have been created. */
 void shader_free(renderer_t* renderer, shader_t shader);
+void shader_free_program(renderer_t* renderer, shader_program_t shader_program);
 
 [[nodiscard]] bool shader_is_valid(const renderer_t* renderer, shader_t shader);
