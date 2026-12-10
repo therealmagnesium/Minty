@@ -48,12 +48,14 @@ void sandbox_on_create([[maybe_unused]] app_t* app)
 
 void sandbox_on_shutdown([[maybe_unused]] app_t* app)
 {
-    mesh_free(app->renderer, &state.mesh_cube);
-    mesh_free(app->renderer, &state.mesh_sphere);
-    mesh_free(app->renderer, &state.mesh_floor);
+    renderer_t* const renderer = app_get_renderer(app);
+
+    mesh_free(renderer, &state.mesh_cube);
+    mesh_free(renderer, &state.mesh_sphere);
+    mesh_free(renderer, &state.mesh_floor);
 
     for (u8 i = 0; i < SandboxPipeline_Count; i++)
-        pipeline_free(app->renderer, state.pipelines[i]);
+        pipeline_free(renderer, state.pipelines[i]);
 }
 
 void sandbox_on_update([[maybe_unused]] app_t* app)

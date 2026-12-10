@@ -5,6 +5,18 @@
 
 #include <SDL3/SDL.h>
 
+struct app_i
+{
+    app_desc_t desc;
+    arena_t* arena;
+    input_t* input;
+    window_t* window;
+    renderer_t* renderer;
+    u64 frame_ticks;
+    float delta_time;
+    bool is_running;
+};
+
 __internal__ void app_call(app_t* app, app_callback_type_t type);
 __internal__ void app_quit(app_t* app);
 __internal__ bool app_own_string(arena_t* arena, string_t source, string_t* destination);

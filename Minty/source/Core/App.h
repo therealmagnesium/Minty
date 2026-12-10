@@ -35,18 +35,6 @@ typedef struct
     app_type_t type;
 } app_desc_t;
 
-struct app_i
-{
-    app_desc_t desc;
-    arena_t* arena;
-    input_t* input;
-    window_t* window;
-    renderer_t* renderer;
-    u64 frame_ticks;
-    float delta_time;
-    bool is_running;
-};
-
 [[nodiscard]] app_t* app_make(arena_t* arena, const app_desc_t* desc);
 void app_free(app_t* app);
 void app_run(app_t* app);
