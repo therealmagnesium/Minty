@@ -4,7 +4,7 @@
 int main(void)
 {
     arena_t arena_main;
-    if (!arena_make(&arena_main, MB(2)))
+    if (!arena_make(&arena_main, MB(4)))
         return 1;
 
     const app_desc_t desc_app = {

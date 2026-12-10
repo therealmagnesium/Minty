@@ -36,6 +36,10 @@ files({ "Sandbox/source/**.h", "Sandbox/source/**.c" })
 includedirs({ "Minty/source" })
 links({ "minty" })
 
+filter("system:linux")
+links({ "m" })
+filter({})
+
 postbuildmessage("Minty and Sandbox build complete, copying shaders and assets...")
 postbuildcommands(Shaders.copy_commands("%{cfg.targetdir}/Shaders"))
 

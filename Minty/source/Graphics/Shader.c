@@ -7,7 +7,7 @@ shader_t shader_make(renderer_t* renderer, const shader_desc_t* desc, const void
     if (renderer == nullptr || desc == nullptr || code == nullptr || code_size == 0)
     {
         log_error("'shader_make' needs a renderer, a description, and non-empty bytecode");
-        return k_InvalidShaderID;
+        return Stub_Shader;
     }
 
     scratch_t scratch = scratch_begin(renderer->arena);
@@ -16,7 +16,7 @@ shader_t shader_make(renderer_t* renderer, const shader_desc_t* desc, const void
     {
         log_error("Failed to copy a shader entry point name out of the app's arena!");
         scratch_end(scratch);
-        return k_InvalidShaderID;
+        return Stub_Shader;
     }
 
     const SDL_GPUShaderCreateInfo info = {
@@ -36,7 +36,7 @@ shader_t shader_make(renderer_t* renderer, const shader_desc_t* desc, const void
     if (handle == nullptr)
     {
         log_error("'SDL_CreateGPUShader' failed: '%s'", SDL_GetError());
-        return k_InvalidShaderID;
+        return Stub_Shader;
     }
 
     void* slot = nullptr;
@@ -45,19 +45,19 @@ shader_t shader_make(renderer_t* renderer, const shader_desc_t* desc, const void
     {
         log_error("Out of shader slots (%u)! Raise 'k_RendererMaxShaders' in Graphics/Internal.h", k_RendererMaxShaders);
         SDL_ReleaseGPUShader(renderer->handle_device, handle);
-        return k_InvalidShaderID;
+        return Stub_Shader;
     }
 
     struct shader_i* const shader = slot;
     shader->handle = handle;
     shader->stage = desc->stage;
-    return id;
+    return (shader_t){ .id = id };
 }
 
 shader_t shader_load(renderer_t* renderer, string_t path, const shader_desc_t* desc)
 {
     if (renderer == nullptr)
-        return k_InvalidShaderID;
+        return Stub_Shader;
 
     size_t size = 0;
     scratch_t scratch = scratch_begin(renderer->arena);
@@ -71,7 +71,7 @@ shader_t shader_load(renderer_t* renderer, string_t path, const shader_desc_t* d
     if (code == nullptr)
     {
         log_error("Failed to load the shader file '%.*s': '%s'", string_arg(path), SDL_GetError());
-        return k_InvalidShaderID;
+        return Stub_Shader;
     }
 
     const shader_t shader = shader_make(renderer, desc, code, size);
@@ -84,7 +84,7 @@ void shader_free(renderer_t* renderer, shader_t shader)
     if (renderer == nullptr)
         return;
 
-    struct shader_i* const item = pool_get(&renderer->shaders, shader);
+    struct shader_i* const item = pool_get(&renderer->shaders, shader.id);
     if (item == nullptr)
     {
         log_warn("'shader_free' called with a null or already freed shader handle");
@@ -92,12 +92,12 @@ void shader_free(renderer_t* renderer, shader_t shader)
     }
 
     SDL_ReleaseGPUShader(renderer->handle_device, item->handle);
-    (void)pool_release(&renderer->shaders, shader);
+    (void)pool_release(&renderer->shaders, shader.id);
 }
 
 bool shader_is_valid(const renderer_t* renderer, shader_t shader)
 {
-    return renderer != nullptr && pool_get(&renderer->shaders, shader) != nullptr;
+    return renderer != nullptr && pool_get(&renderer->shaders, shader.id) != nullptr;
 }
 
 void shader_release_all(renderer_t* renderer)

@@ -1,11 +1,5 @@
 #pragma once
-#include "Graphics/Renderer.h"
-#include "Graphics/Shader.h"
-
-typedef struct
-{
-    u64 id;
-} pipeline_t;
+#include "Graphics/Types.h"
 
 typedef enum : u8
 {
@@ -98,7 +92,7 @@ typedef struct
     blend_mode_t blend_mode;
 } pipeline_desc_t;
 
-constexpr pipeline_t Stub_Pipeline = (pipeline_t){};
+constexpr pipeline_t Stub_Pipeline = {};
 
 /* The shaders may be freed after this returns. */
 [[nodiscard]] pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc);

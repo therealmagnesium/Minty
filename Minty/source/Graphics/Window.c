@@ -1,5 +1,6 @@
 #include "Graphics/Window.h"
 #include "Graphics/Internal.h"
+#include "Core/Input.h"
 #include "Core/Log.h"
 
 #include <SDL3/SDL.h>
@@ -18,6 +19,7 @@ window_t* window_make(arena_t* arena, const window_desc_t* desc)
     if (window == nullptr)
     {
         log_error("Failed to allocate memory for 'window_t' from the app's arena!");
+        scratch_end(checkpoint);
         return nullptr;
     }
 
@@ -62,11 +64,18 @@ void window_free(window_t* window)
     window->should_close = true;
 }
 
-void window_poll_events(window_t* window)
+void window_poll_events(window_t* window, input_t* input)
 {
+    const bool input_is_valid = input != nullptr;
+    if (input_is_valid)
+        input_begin_frame(input);
+
     SDL_Event event;
     while (SDL_PollEvent(&event))
     {
+        if (input_is_valid)
+            input_process_event(input, &event);
+
         switch (event.type)
         {
             case SDL_EVENT_WINDOW_RESIZED:

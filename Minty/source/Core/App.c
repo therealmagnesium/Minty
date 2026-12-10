@@ -20,6 +20,7 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
     if (app == nullptr)
     {
         log_error("Failed to allocate memory for 'app_t' from the app's arena!");
+        scratch_end(checkpoint);
         return nullptr;
     }
 
@@ -63,6 +64,15 @@ app_t* app_make(arena_t* arena, const app_desc_t* desc)
         return nullptr;
     }
 
+    app->input = input_make(arena, app->window);
+    if (app->input == nullptr)
+    {
+        log_error("Failed to initialize the input system!");
+        app_quit(app);
+        scratch_end(checkpoint);
+        return nullptr;
+    }
+
     log_info("Application '%.*s' was created successfully", string_arg(desc->name));
     app->is_running = true;
     app->arena = arena;
@@ -89,9 +99,13 @@ void app_run(app_t* app)
     }
 
     app_call(app, AppCallback_OnCreate);
+    app->frame_ticks = SDL_GetTicksNS();
     while (app->is_running)
     {
-        window_poll_events(app->window);
+        const u64 now = SDL_GetTicksNS();
+        app->delta_time = clampf((float)(now - app->frame_ticks) * 1e-9f, 0.f, 1.f);
+        app->frame_ticks = now;
+        window_poll_events(app->window, app->input);
 
         app->is_running = !window_should_close(app->window);
         if (!app->is_running)
@@ -111,8 +125,10 @@ void app_run(app_t* app)
 }
 
 bool app_is_running(const app_t* app) { return app->is_running; }
+float app_get_delta_time(const app_t* app) { return app->delta_time; }
 app_type_t app_get_type(const app_t* app) { return app->desc.type; }
 arena_t* app_get_arena(const app_t* app) { return app->arena; }
+input_t* app_get_input(const app_t* app) { return app->input; }
 renderer_t* app_get_renderer(const app_t* app) { return app->renderer; }
 window_t* app_get_window(const app_t* app) { return app->window; }
 
@@ -132,6 +148,7 @@ app_quit(app_t* app)
 
     SDL_Quit();
 
+    app->input = nullptr;
     app->renderer = nullptr;
     app->window = nullptr;
     app->is_running = false;

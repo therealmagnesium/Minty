@@ -15,8 +15,8 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
         return Stub_Pipeline;
     }
 
-    const struct shader_i* const vertex_shader = pool_get(&renderer->shaders, desc->vertex_shader);
-    const struct shader_i* const fragment_shader = pool_get(&renderer->shaders, desc->fragment_shader);
+    const struct shader_i* const vertex_shader = pool_get(&renderer->shaders, desc->vertex_shader.id);
+    const struct shader_i* const fragment_shader = pool_get(&renderer->shaders, desc->fragment_shader.id);
     if (vertex_shader == nullptr || vertex_shader->stage != ShaderStage_Vertex)
     {
         log_error("'pipeline_make': 'vertex_shader' is not a valid vertex shader handle");

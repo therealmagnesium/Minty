@@ -1,5 +1,7 @@
 #pragma once
 #include "Core/Arena.h"
+#include "Core/Input.h"
+#include "Core/Math.h"
 #include "Core/Pool.h"
 #include "Core/Types.h"
 #include "Graphics/Pipeline.h"
@@ -26,11 +28,36 @@ struct shader_i
     shader_stage_t stage;
 };
 
+struct buffer_i
+{
+    SDL_GPUBuffer* handle;
+    u32 size;
+    u32 usage; /* buffer_usage_t flags */
+};
+
 struct pipeline_i
 {
     SDL_GPUGraphicsPipeline* handle;
     depth_mode_t depth_mode;
 };
+
+/* Vertex uniform slot 0. Must match the block in the vertex shaders (std140). */
+typedef struct
+{
+    mat4 model;
+    mat4 view_projection;
+} vertex_uniforms_t;
+
+/* One recorded renderer_draw_indexed call. Handles are resolved again when it is replayed, so freeing
+ * something mid-frame drops the draw instead of using a dead pointer. */
+typedef struct
+{
+    vertex_uniforms_t uniforms_vertex;
+    pipeline_t pipeline;
+    buffer_t vertex_buffer;
+    buffer_t index_buffer;
+    u32 index_count;
+} draw_command_t;
 
 struct renderer_i
 {
@@ -39,20 +66,39 @@ struct renderer_i
     SDL_Window* handle_window;
     SDL_GPUCommandBuffer* command_buffer;
     SDL_GPUTexture* swapchain_texture;
+    SDL_GPUTexture* depth_texture;     /* matches the swapchain size, recreated on resize */
     SDL_GPUTextureFormat color_format; /* swapchain format, baked into every pipeline */
     SDL_GPUTextureFormat depth_format; /* format of the scene depth buffer */
+    pool_t buffers;                    /* items are struct buffer_i */
     pool_t shaders;                    /* items are struct shader_i */
     pool_t pipelines;                  /* items are struct pipeline_i */
+    mat4 view_projection;
+    draw_command_t* draws; /* k_RendererMaxDraws entries, reused every frame */
+    u32 draw_count;
+    u32 depth_width;
+    u32 depth_height;
+    u32 frame_width; /* size of this frame's swapchain texture */
+    u32 frame_height;
     bool is_frame_active;
 };
 
 /* Pool capacities. Creating more than this logs an error naming the constant to raise. */
+constexpr u32 k_RendererMaxBuffers = 1024;
 constexpr u32 k_RendererMaxShaders = 128;
 constexpr u32 k_RendererMaxPipelines = 64;
+constexpr u32 k_RendererMaxDrawsPerFrame = 4096;
+
+/* Called by window_poll_events: begin_frame first, then once per event. */
+void input_begin_frame(input_t* input);
+void input_process_event(input_t* input, const SDL_Event* event);
 
 /* Used by the renderer when it draws recorded commands. nullptr if the handle is stale. */
 [[nodiscard]] SDL_GPUGraphicsPipeline* pipeline_resolve(const renderer_t* renderer, pipeline_t pipeline);
 
+/* nullptr if the handle is stale. */
+[[nodiscard]] SDL_GPUBuffer* buffer_resolve(const renderer_t* renderer, buffer_t buffer);
+
 /* Called by renderer_free, pipelines first. */
+void buffer_release_all(renderer_t* renderer);
 void pipeline_release_all(renderer_t* renderer);
 void shader_release_all(renderer_t* renderer);

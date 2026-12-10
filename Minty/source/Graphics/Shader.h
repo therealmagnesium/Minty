@@ -1,10 +1,6 @@
 #pragma once
 #include "Core/String.h"
-#include "Graphics/Renderer.h"
-
-/* A shader is referred to by a handle, never by a pointer. A zero-initialised handle is "null".
- * Handles are cheap to copy and safe to keep: using one after shader_free is detected and logged. */
-typedef u64 shader_t;
+#include "Graphics/Types.h"
 
 typedef enum : u8
 {
@@ -28,7 +24,7 @@ typedef struct
     u32 uniform_buffer_count;
 } shader_desc_t;
 
-constexpr shader_t k_InvalidShaderID = 0;
+constexpr shader_t Stub_Shader = {};
 
 /* code/code_size: compiled bytecode in the format the renderer's device was created with (SPIR-V).
  * The bytes are copied by the GPU driver, so the caller may free them afterwards. */
