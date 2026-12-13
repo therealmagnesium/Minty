@@ -28,6 +28,12 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
         return Stub_Pipeline;
     }
 
+    if (vertex_shader->sampler_count > 0 || fragment_shader->sampler_count > k_MaxTextureSlots)
+    {
+        log_error("'pipeline_make': textures are fragment-only, at most %u samplers", k_MaxTextureSlots);
+        return Stub_Pipeline;
+    }
+
     const vertex_layout_t* const layout = &desc->vertex_layout;
     if (layout->attribute_count > k_MaxVertexAttributes || (layout->attribute_count > 0 && layout->stride == 0))
     {
@@ -106,6 +112,7 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
     struct pipeline_i* const pipeline = slot;
     pipeline->handle = handle;
     pipeline->depth_mode = desc->depth_mode;
+    pipeline->sampler_count = fragment_shader->sampler_count;
     return (pipeline_t){ .id = id };
 }
 

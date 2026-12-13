@@ -24,3 +24,8 @@ typedef struct
 {
     u64 id;
 } pipeline_t;
+
+typedef struct
+{
+    u64 id;
+} texture_t;

@@ -51,6 +51,7 @@ shader_t shader_make(renderer_t* renderer, const shader_desc_t* desc, const void
     struct shader_i* const shader = slot;
     shader->handle = handle;
     shader->stage = desc->stage;
+    shader->sampler_count = desc->sampler_count;
     return (shader_t){ .id = id };
 }
 

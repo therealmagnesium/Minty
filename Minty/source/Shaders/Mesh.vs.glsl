@@ -10,7 +10,7 @@ layout (location = 1) out vec3 v_normal;
 layout (location = 2) out vec2 v_uv;
 layout (location = 3) out vec3 v_tangent;
 
-layout (set = 1, binding = 0) uniform uniforms_t
+layout (set = 1, binding = 0) uniform vertex_uniforms_t
 {
     mat4 model;
     mat4 view_projection;

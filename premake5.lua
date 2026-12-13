@@ -15,6 +15,10 @@ defines({ "MINTY_RELEASE" })
 optimize("On")
 filter({})
 
+-- Linux paths are case sensitive, so accept either spelling of the folder.
+local stb_dir = "vendor/stb_image"
+include(stb_dir)
+
 project("minty")
 kind("StaticLib")
 language("C")
@@ -23,6 +27,8 @@ warnings("Extra")
 targetdir("bin/%{cfg.buildcfg}/Minty")
 files({ "Minty/source/**.h", "Minty/source/**.c" })
 includedirs({ "Minty/source" })
+externalincludedirs({ stb_dir }) -- "external" keeps the header's warnings quiet
+links({ "stb_image" })
 Dependencies.use("SDL3")
 Shaders.add_build_rules()
 
@@ -34,7 +40,7 @@ warnings("Extra")
 targetdir("bin/%{cfg.buildcfg}/Sandbox")
 files({ "Sandbox/source/**.h", "Sandbox/source/**.c" })
 includedirs({ "Minty/source" })
-links({ "minty" })
+links({ "minty", "stb_image" }) -- static libs do not carry their dependencies along
 
 filter("system:linux")
 links({ "m" })

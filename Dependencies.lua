@@ -1,10 +1,10 @@
 ---@diagnostic disable: undefined-global
 -- Dependencies.lua
 --
--- Each dependency lives in a git submodule under Vendor/. At generate time we:
+-- Each dependency lives in a git submodule under vendor/. At generate time we:
 --   1. use the system copy if pkg-config finds one (Linux/macOS), otherwise
 --   2. make sure the source exists (submodule init, or a shallow clone as a fallback), and
---   3. build + install it with CMake into Vendor/<name>/install if that has not been done yet.
+--   3. build + install it with CMake into vendor/<name>/install if that has not been done yet.
 --
 -- Actions:   premake5 deps    force a rebuild of every dependency
 --            premake5 clean   remove generated files and binaries (add --deps for dependency builds too)
@@ -26,7 +26,7 @@ local rootDir = _MAIN_SCRIPT_DIR
 
 local list = {
 	SDL3 = {
-		dir = "Vendor/SDL",
+		dir = "vendor/SDL",
 		url = "https://github.com/libsdl-org/SDL.git",
 		tag = "release-3.4.22", -- used by the clone fallback; submodules use whatever commit is checked out
 		pkgConfig = "sdl3",

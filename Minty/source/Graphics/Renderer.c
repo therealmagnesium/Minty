@@ -44,6 +44,16 @@ renderer_t* renderer_make(arena_t* arena, window_t* window)
     }
 
     renderer->handle_window = window->handle;
+
+    /* An sRGB swapchain: shaders output linear colour and the GPU encodes it. This has to happen
+     * before the format is read, because every pipeline is built for it. */
+    renderer->clear_color = vec4_make(0.08f, 0.09f, 0.12f, 1.0f);
+    if (SDL_WindowSupportsGPUSwapchainComposition(renderer->handle_device, window->handle, SDL_GPU_SWAPCHAINCOMPOSITION_SDR_LINEAR) &&
+        SDL_SetGPUSwapchainParameters(renderer->handle_device, window->handle, SDL_GPU_SWAPCHAINCOMPOSITION_SDR_LINEAR, SDL_GPU_PRESENTMODE_VSYNC))
+        renderer->clear_color = vec4_make(0.0072f, 0.0086f, 0.0134f, 1.0f); /* the same colour, in linear */
+    else
+        log_warn("No sRGB swapchain available: colours will look too dark");
+
     renderer->color_format = SDL_GetGPUSwapchainTextureFormat(renderer->handle_device, renderer->handle_window);
     renderer->depth_format = renderer_pick_depth_format(renderer->handle_device);
 
@@ -68,6 +78,17 @@ renderer_t* renderer_make(arena_t* arena, window_t* window)
         return nullptr;
     }
 
+    if (!pool_make(&renderer->textures, arena, k_RendererMaxTextures, sizeof(struct texture_i)) ||
+        !texture_system_make(renderer))
+    {
+        log_error("Failed to set up the renderer's textures!");
+        texture_system_free(renderer);
+        SDL_ReleaseWindowFromGPUDevice(renderer->handle_device, renderer->handle_window);
+        SDL_DestroyGPUDevice(renderer->handle_device);
+        scratch_end(checkpoint);
+        return nullptr;
+    }
+
     log_info("The renderer was created successfully");
     return renderer;
 }
@@ -85,6 +106,7 @@ void renderer_free(renderer_t* renderer)
     pipeline_release_all(renderer); /* pipelines before the shaders they were built from */
     shader_release_all(renderer);
     buffer_release_all(renderer);
+    texture_system_free(renderer);
 
     if (renderer->depth_texture != nullptr)
         SDL_ReleaseGPUTexture(renderer->handle_device, renderer->depth_texture);
@@ -127,6 +149,7 @@ bool renderer_frame_begin(renderer_t* renderer)
 
     renderer->swapchain_texture = swapchain;
     renderer->draw_count = 0;
+    memset(renderer->current_textures, 0, sizeof(renderer->current_textures));
     renderer->is_frame_active = true;
     renderer_end_camera(renderer); /* Start in screen-space */
     return true;
@@ -145,7 +168,7 @@ void renderer_frame_end(renderer_t* renderer)
 
     SDL_GPUColorTargetInfo color = {
         .texture = renderer->swapchain_texture,
-        .clear_color = { 0.08f, 0.09f, 0.12f, 1.0f },
+        .clear_color = { renderer->clear_color.r, renderer->clear_color.g, renderer->clear_color.b, renderer->clear_color.a },
         .load_op = SDL_GPU_LOADOP_CLEAR,
         .store_op = SDL_GPU_STOREOP_STORE,
     };
@@ -192,20 +215,20 @@ void renderer_frame_end(renderer_t* renderer)
     renderer->is_frame_active = false;
 }
 
-void renderer_draw_indexed(renderer_t* renderer, pipeline_t pipeline, buffer_t vertex_buffer, buffer_t index_buffer, u32 index_count, mat4 matrix_model)
+void renderer_draw_indexed(renderer_t* renderer, const indexed_draw_desc_t* desc)
 {
-    if (renderer == nullptr || !renderer->is_frame_active)
+    if (renderer == nullptr || desc == nullptr || !renderer->is_frame_active)
     {
         log_warn("'renderer_draw_indexed' must be called between 'renderer_frame_begin' and 'renderer_frame_end'");
         return;
     }
 
-    if (index_count == 0)
+    if (desc->index_count == 0)
         return;
 
-    const struct buffer_i* const vertices = pool_get(&renderer->buffers, vertex_buffer.id);
-    const struct buffer_i* const indices = pool_get(&renderer->buffers, index_buffer.id);
-    if (!pipeline_is_valid(renderer, pipeline) ||
+    const struct buffer_i* const vertices = pool_get(&renderer->buffers, desc->vertex_buffer.id);
+    const struct buffer_i* const indices = pool_get(&renderer->buffers, desc->index_buffer.id);
+    if (!pipeline_is_valid(renderer, desc->material.pipeline) ||
         vertices == nullptr || !(vertices->usage & BufferUsage_Vertex) ||
         indices == nullptr || !(indices->usage & BufferUsage_Index))
     {
@@ -213,9 +236,9 @@ void renderer_draw_indexed(renderer_t* renderer, pipeline_t pipeline, buffer_t v
         return;
     }
 
-    if ((u64)index_count * sizeof(u32) > indices->size)
+    if ((u64)desc->index_count * sizeof(u32) > indices->size)
     {
-        log_error("'renderer_draw_indexed': %u indices do not fit in a %u byte index buffer", index_count, indices->size);
+        log_error("'renderer_draw_indexed': %u indices do not fit in a %u byte index buffer", desc->index_count, indices->size);
         return;
     }
 
@@ -225,19 +248,49 @@ void renderer_draw_indexed(renderer_t* renderer, pipeline_t pipeline, buffer_t v
         return;
     }
 
-    renderer->draws[renderer->draw_count++] = (draw_command_t){
-        .uniforms_vertex = {
-            .model = matrix_model,
-            .view_projection = renderer->view_projection,
+    renderer_set_texture(renderer, MaterialMap_Albedo, desc->material.maps[MaterialMap_Albedo]);
+    renderer_set_texture(renderer, MaterialMap_Normal, desc->material.maps[MaterialMap_Normal]);
+    renderer_set_texture(renderer, MaterialMap_Metallic, desc->material.maps[MaterialMap_Metallic]);
+    renderer_set_texture(renderer, MaterialMap_Roughness, desc->material.maps[MaterialMap_Roughness]);
+
+    draw_command_t* const recorded = &renderer->draws[renderer->draw_count++];
+    *recorded = (draw_command_t){
+        .uniforms = {
+            .vertex = {
+                .model = desc->matrix_model,
+                .view_projection = renderer->view_projection,
+            },
+            .fragment = {
+                .sun_direction_intensity = vec4_make(0.4f, 0.7f, 0.6f, 1.f),
+                .sun_color = vec4_make(1.f, 0.96f, 0.92f, 1.f),
+                .material_albedo = desc->material.albedo,
+                .camera_position = k_Vec3Zero,
+                .texture_tiling = desc->material.texture_tiling,
+            },
         },
-        .pipeline = pipeline,
-        .vertex_buffer = vertex_buffer,
-        .index_buffer = index_buffer,
-        .index_count = index_count,
+        .material = desc->material,
+        .buffer_vertex = desc->vertex_buffer,
+        .buffer_index = desc->index_buffer,
+        .index_count = desc->index_count,
     };
+    memcpy(recorded->textures, renderer->current_textures, sizeof(recorded->textures));
 }
 
-void renderer_begin_camera_2d(renderer_t* renderer, const camera2D_t* camera)
+void renderer_set_texture(renderer_t* renderer, u32 slot, texture_t texture)
+{
+    if (renderer == nullptr || !renderer->is_frame_active || slot >= k_MaxTextureSlots)
+    {
+        log_warn("'renderer_set_texture' needs an active frame and a slot below %u", k_MaxTextureSlots);
+        return;
+    }
+
+    if (texture.id != 0 && !texture_is_valid(renderer, texture))
+        log_warn("'renderer_set_texture': that texture was freed, the slot will sample as white");
+
+    renderer->current_textures[slot] = texture;
+}
+
+void renderer_begin_camera2D(renderer_t* renderer, const camera2D_t* camera)
 {
     if (renderer == nullptr || camera == nullptr || !renderer->is_frame_active)
     {
@@ -248,7 +301,7 @@ void renderer_begin_camera_2d(renderer_t* renderer, const camera2D_t* camera)
     renderer->view_projection = camera_view_projection_orthogonal(camera, (float)renderer->frame_width, (float)renderer->frame_height);
 }
 
-void renderer_begin_camera_3d(renderer_t* renderer, const camera3D_t* camera)
+void renderer_begin_camera3D(renderer_t* renderer, const camera3D_t* camera)
 {
     if (renderer == nullptr || camera == nullptr || !renderer->is_frame_active)
     {
@@ -265,15 +318,23 @@ void renderer_end_camera(renderer_t* renderer)
         return;
 
     const camera2D_t screen = { .zoom = 1.0f };
-    renderer_begin_camera_2d(renderer, &screen);
+    renderer_begin_camera2D(renderer, &screen);
 }
 
-void renderer_draw_mesh(renderer_t* renderer, pipeline_t pipeline, const mesh_t* mesh, mat4 matrix_model)
+void renderer_draw_mesh(renderer_t* renderer, const material_t* material, const mesh_t* mesh, mat4 matrix_model)
 {
-    if (mesh == nullptr)
+    if (mesh == nullptr || material == nullptr)
         return;
 
-    renderer_draw_indexed(renderer, pipeline, mesh->buffer_vertex, mesh->buffer_index, mesh->index_count, matrix_model);
+    const indexed_draw_desc_t desc = {
+        .vertex_buffer = mesh->buffer_vertex,
+        .index_buffer = mesh->buffer_index,
+        .index_count = mesh->index_count,
+        .material = *material,
+        .matrix_model = matrix_model,
+    };
+
+    renderer_draw_indexed(renderer, &desc);
 }
 
 __internal__ SDL_GPUTextureFormat
@@ -331,9 +392,9 @@ renderer_replay(renderer_t* renderer, SDL_GPURenderPass* pass, bool is_depth_pas
     {
         const draw_command_t* const command = &renderer->draws[i];
 
-        const struct pipeline_i* const pipeline = pool_get(&renderer->pipelines, command->pipeline.id);
-        SDL_GPUBuffer* const vertices = buffer_resolve(renderer, command->vertex_buffer);
-        SDL_GPUBuffer* const indices = buffer_resolve(renderer, command->index_buffer);
+        const struct pipeline_i* const pipeline = pool_get(&renderer->pipelines, command->material.pipeline.id);
+        SDL_GPUBuffer* const vertices = buffer_resolve(renderer, command->buffer_vertex);
+        SDL_GPUBuffer* const indices = buffer_resolve(renderer, command->buffer_index);
         if (pipeline == nullptr || vertices == nullptr || indices == nullptr)
             continue; /* freed after it was recorded */
 
@@ -343,7 +404,21 @@ renderer_replay(renderer_t* renderer, SDL_GPURenderPass* pass, bool is_depth_pas
         SDL_BindGPUGraphicsPipeline(pass, pipeline->handle);
         SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding){ .buffer = vertices }, 1);
         SDL_BindGPUIndexBuffer(pass, &(SDL_GPUBufferBinding){ .buffer = indices }, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-        SDL_PushGPUVertexUniformData(renderer->command_buffer, 0, &command->uniforms_vertex, sizeof(command->uniforms_vertex));
+
+        /* Every sampler the shader declares must have something bound. */
+        SDL_GPUTextureSamplerBinding bindings[k_MaxTextureSlots];
+        for (u32 slot = 0; slot < pipeline->sampler_count; slot++)
+        {
+            const struct texture_i* texture = pool_get(&renderer->textures, command->textures[slot].id);
+            if (texture == nullptr)
+                texture = pool_get(&renderer->textures, renderer->texture_white.id);
+            bindings[slot] = (SDL_GPUTextureSamplerBinding){ .texture = texture->handle, .sampler = texture->sampler };
+        }
+        if (pipeline->sampler_count > 0)
+            SDL_BindGPUFragmentSamplers(pass, 0, bindings, pipeline->sampler_count);
+
+        SDL_PushGPUVertexUniformData(renderer->command_buffer, 0, &command->uniforms.vertex, sizeof(command->uniforms.vertex));
+        SDL_PushGPUFragmentUniformData(renderer->command_buffer, 0, &command->uniforms.fragment, sizeof(command->uniforms.fragment));
         SDL_DrawGPUIndexedPrimitives(pass, command->index_count, 1, 0, 0, 0);
     }
 }
