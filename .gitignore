@@ -2,6 +2,8 @@ build/
 bin/
 Minty/source/Shaders/Compiled/
 
+log.txt
 gemini.sh
+hdr_bisect.sh
 codebase.txt
 compile_commands.json

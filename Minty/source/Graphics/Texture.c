@@ -63,10 +63,15 @@ texture_t texture_make(renderer_t* renderer, const texture_desc_t* desc, const v
     }
 
     struct texture_i* const texture = slot;
-    texture->handle = handle;
-    texture->sampler = renderer->samplers[desc->filter][desc->wrap];
-    texture->width = desc->width;
-    texture->height = desc->height;
+    *texture = (struct texture_i){
+        .handle = handle,
+        .sampler = renderer->samplers[desc->filter][desc->wrap],
+        .width = desc->width,
+        .height = desc->height,
+        .format = info.format,
+        .usage = info.usage,
+        .samples = SDL_GPU_SAMPLECOUNT_1,
+    };
     return (texture_t){ .id = id };
 }
 

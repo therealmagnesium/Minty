@@ -10,6 +10,7 @@
 
 #include "Graphics/Buffer.h"
 #include "Graphics/Camera.h"
+#include "Graphics/Framebuffer.h"
 #include "Graphics/Material.h"
 #include "Graphics/Mesh.h"
 #include "Graphics/Pipeline.h"

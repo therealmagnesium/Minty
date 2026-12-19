@@ -58,12 +58,30 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
         .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
     };
 
-    const SDL_GPUColorTargetDescription color_target = {
-        .format = renderer->color_format,
-        .blend_state = blend_mode_to_sdl(desc->blend_mode),
-    };
-
     const bool has_depth = desc->depth_mode != DepthMode_None;
+
+    /* The target decides the colour formats, the sample count and whether a depth attachment exists. */
+    render_target_signature_t target = {};
+    if (!render_target_signature_of(renderer, desc->target, has_depth, &target))
+    {
+        log_error("'pipeline_make': 'target' is not a valid framebuffer");
+        return Stub_Pipeline;
+    }
+    if (has_depth && target.depth_format == SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        log_error("'pipeline_make': a depth mode other than DepthMode_None needs a target with a depth attachment");
+        return Stub_Pipeline;
+    }
+
+    SDL_GPUColorTargetDescription color_targets[k_MaxColorAttachments] = {};
+    for (u32 i = 0; i < target.color_count; i++)
+    {
+        color_targets[i] = (SDL_GPUColorTargetDescription){
+            .format = target.color_formats[i],
+            .blend_state = blend_mode_to_sdl(desc->blend_mode),
+        };
+    }
+
     const SDL_GPUGraphicsPipelineCreateInfo info = {
         .vertex_shader = vertex_shader->handle,
         .fragment_shader = fragment_shader->handle,
@@ -79,16 +97,16 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
             .cull_mode = cull_mode_to_sdl(desc->cull_mode),
             .front_face = desc->front_face == FrontFace_Clockwise ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE,
         },
-        .multisample_state = { .sample_count = SDL_GPU_SAMPLECOUNT_1 },
+        .multisample_state = { .sample_count = target.samples },
         .depth_stencil_state = {
             .compare_op = SDL_GPU_COMPAREOP_LESS,
             .enable_depth_test = has_depth,
             .enable_depth_write = desc->depth_mode == DepthMode_ReadWrite,
         },
         .target_info = {
-            .color_target_descriptions = &color_target,
-            .num_color_targets = 1,
-            .depth_stencil_format = renderer->depth_format,
+            .color_target_descriptions = target.color_count > 0 ? color_targets : nullptr,
+            .num_color_targets = target.color_count,
+            .depth_stencil_format = has_depth ? target.depth_format : SDL_GPU_TEXTUREFORMAT_INVALID,
             .has_depth_stencil_target = has_depth,
         },
     };
@@ -113,6 +131,7 @@ pipeline_t pipeline_make(renderer_t* renderer, const pipeline_desc_t* desc)
     pipeline->handle = handle;
     pipeline->depth_mode = desc->depth_mode;
     pipeline->sampler_count = fragment_shader->sampler_count;
+    pipeline->target = target;
     return (pipeline_t){ .id = id };
 }
 

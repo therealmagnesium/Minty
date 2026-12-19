@@ -1,4 +1,5 @@
 #pragma once
+#include "Graphics/Framebuffer.h"
 #include "Graphics/Types.h"
 
 typedef enum : u8
@@ -77,8 +78,8 @@ typedef enum : u8
 } blend_mode_t;
 
 /* Every field's zero value is a sensible default: triangle list, no culling, counter-clockwise
- * front faces, solid fill, no depth attachment, opaque. Color and depth formats are not here on
- * purpose: the renderer fills them in so a pipeline always matches the swapchain. */
+ * front faces, solid fill, no depth attachment, opaque, drawing to the window. Color and depth formats
+ * are not here on purpose: the renderer takes them from the window or from `target`. */
 typedef struct
 {
     shader_t vertex_shader;
@@ -90,6 +91,13 @@ typedef struct
     fill_mode_t fill_mode;
     depth_mode_t depth_mode;
     blend_mode_t blend_mode;
+
+    /* What the pipeline draws into: nullptr is the window, otherwise a framebuffer, whose formats, sample
+     * count and depth attachment are baked in. Only read during pipeline_make. A pipeline can then only
+     * be drawn in passes that target a framebuffer made the same way (it need not be the same one):
+     * mixing them is skipped with an error. DepthMode_None needs a pass with no_depth set if the
+     * framebuffer has a depth attachment. */
+    const framebuffer_t* target;
 } pipeline_desc_t;
 
 constexpr pipeline_t Stub_Pipeline = {};

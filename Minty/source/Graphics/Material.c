@@ -23,7 +23,8 @@ void material_free(renderer_t* renderer, material_t* material)
         return;
 
     for (u8 i = 0; i < MaterialMap_Count; i++)
-        texture_free(renderer, material->maps[i]);
+        if (material->maps[i].id != 0)
+            texture_free(renderer, material->maps[i]);
 }
 
 void material_set_texture(material_t* material, const material_map_t map, const texture_t texture)
